@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+pymongo
+pyjwt
+python-dotenv
+pydantic[email]

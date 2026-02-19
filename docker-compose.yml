@@ -1,0 +1,96 @@
+version: "3.9"
+
+services:
+  mongo:
+    image: mongo:7.0
+    container_name: mongo
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - commerce-net
+
+  user-service:
+    build: ./services/user-service
+    container_name: user-service
+    ports:
+      - "8001:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - DB_NAME=user_db
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - JWT_EXPIRY_HOURS=24
+      - OTP=1234
+    depends_on:
+      - mongo
+    networks:
+      - commerce-net
+    restart: unless-stopped
+
+  product-service:
+    build: ./services/product-service
+    container_name: product-service
+    ports:
+      - "8002:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - DB_NAME=product_db
+    depends_on:
+      - mongo
+    networks:
+      - commerce-net
+    restart: unless-stopped
+  cart-order-service:
+    build: ./services/cart-order-service
+    container_name: cart-order-service
+    ports:
+      - "8003:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - DB_NAME=cart_order_db
+      - PRODUCT_SERVICE_URL=http://product-service:8000
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+    depends_on:
+      - mongo
+      - product-service
+    networks:
+      - commerce-net
+    restart: unless-stopped
+  delivery-service:
+    build: ./services/delivery-service
+    container_name: delivery-service
+    ports:
+      - "8004:8000"
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - DB_NAME=delivery_db
+      - JWT_SECRET=your-super-secret-jwt-key-change-in-production
+      - AUTO_PROGRESSION_ENABLED=true
+    depends_on:
+      - mongo
+    networks:
+      - commerce-net
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: quick-commerce-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - user-service
+      - product-service
+      - cart-order-service
+      - delivery-service
+    networks:
+      - commerce-net
+    restart: unless-stopped
+
+volumes:
+  mongo_data:
+
+
+networks:
+  commerce-net:
+    driver: bridge
